@@ -32,6 +32,8 @@ use App\Http\Controllers\Api\FinalResultController;
 
 use App\Http\Controllers\Api\CertificateController;
 
+use App\Http\Controllers\Api\StudentProgressController;
+
 /*
 |--------------------------------------------------------------------------
 | Public Routes
@@ -65,13 +67,6 @@ Route::get('/quizzes/{id}', [
     'show'
 ]);
 
-Route::post('/quiz-submit', [
-
-    QuizAttemptController::class,
-
-    'submit'
-]);
-
 /*
 |--------------------------------------------------------------------------
 | Protected Routes
@@ -98,6 +93,32 @@ Route::middleware('auth:sanctum')->group(function () {
         AuthController::class,
 
         'me'
+    ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Quiz System
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post('/quiz-submit', [
+
+        QuizAttemptController::class,
+
+        'submit'
+    ]);
+
+    /*
+    |--------------------------------------------------------------------------
+    | Student Progress
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/student-progress', [
+
+        StudentProgressController::class,
+
+        'index'
     ]);
 
     /*

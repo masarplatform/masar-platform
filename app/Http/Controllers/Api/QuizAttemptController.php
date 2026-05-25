@@ -3,106 +3,213 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+
 use Illuminate\Http\Request;
 
 use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
 use App\Models\UserLearningProfile;
+use App\Models\StudentProgress;
 
 class QuizAttemptController extends Controller
 {
-    // إرسال الاختبار
+    /*
+    |--------------------------------------------------------------------------
+    | Submit Quiz
+    |--------------------------------------------------------------------------
+    */
+
     public function submit(Request $request)
     {
         $score = 0;
 
-        // جلب الاختبار
+        $percentage = 0;
+
+        /*
+        |--------------------------------------------------------------------------
+        | Current User
+        |--------------------------------------------------------------------------
+        */
+
+        $userId = $request->user()->id;
+
+        /*
+        |--------------------------------------------------------------------------
+        | Get Quiz
+        |--------------------------------------------------------------------------
+        */
+
         $quiz = Quiz::find($request->quiz_id);
 
         if (!$quiz) {
 
             return response()->json([
+
                 'status' => false,
+
                 'message' => 'Quiz not found'
+
             ], 404);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Placement Test Logic
+        | Correct Answers
+        |--------------------------------------------------------------------------
+        */
+
+        foreach ($request->answers as $answer) {
+
+            $selectedAnswer = QuizAnswer::find(
+                $answer['answer_id']
+            );
+
+            if (
+                $selectedAnswer &&
+                $selectedAnswer->is_correct
+            ) {
+                $score++;
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Calculate Percentage
+        |--------------------------------------------------------------------------
+        */
+
+        $totalQuestions = count(
+            $request->answers
+        );
+
+        $percentage = $totalQuestions > 0
+            ? ($score / $totalQuestions) * 100
+            : 0;
+
+        /*
+        |--------------------------------------------------------------------------
+        | Placement Quiz
         |--------------------------------------------------------------------------
         */
 
         if ($quiz->type === 'placement') {
 
-            // تصحيح الإجابات
-            foreach ($request->answers as $answer) {
-
-                $selectedAnswer = QuizAnswer::find($answer['answer_id']);
-
-                if ($selectedAnswer && $selectedAnswer->is_correct) {
-                    $score++;
-                }
-            }
-
-            // حساب النسبة
-            $totalQuestions = count($request->answers);
-
-            $percentage = ($score / $totalQuestions) * 100;
-
-            // تحديد المستوى
             $result = 'beginner';
 
             if ($percentage >= 75) {
+
                 $result = 'advanced';
             }
+
             elseif ($percentage >= 50) {
+
                 $result = 'intermediate';
             }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | VARK Logic
+        | VARK Quiz
         |--------------------------------------------------------------------------
         */
 
         elseif ($quiz->type === 'vark') {
 
-            $score = 0;
-
             $styles = [
+
                 'visual' => 0,
+
                 'auditory' => 0,
+
                 'blended' => 0
             ];
 
             foreach ($request->answers as $answer) {
 
-                $selectedAnswer = QuizAnswer::find($answer['answer_id']);
+                $selectedAnswer = QuizAnswer::find(
+                    $answer['answer_id']
+                );
 
-                if ($selectedAnswer && $selectedAnswer->vark_type) {
+                if (
+                    $selectedAnswer &&
+                    $selectedAnswer->vark_type
+                ) {
 
-                    $styles[$selectedAnswer->vark_type]++;
+                    $styles[
+                        $selectedAnswer->vark_type
+                    ]++;
                 }
             }
 
-            // استخراج النمط الأعلى
-            $result = array_search(max($styles), $styles);
+            $result = array_search(
 
-            $percentage = null;
+                max($styles),
+
+                $styles
+            );
         }
 
         /*
         |--------------------------------------------------------------------------
-        | حفظ المحاولة
+        | Skill Quiz
+        |--------------------------------------------------------------------------
+        */
+
+        elseif ($quiz->type === 'skill_quiz') {
+
+            $result = $percentage >= 70
+                ? 'passed'
+                : 'failed';
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update Student Progress
+            |--------------------------------------------------------------------------
+            */
+
+            StudentProgress::updateOrCreate(
+
+                [
+
+                    'user_id' => $userId,
+
+                    'skill_id' => $quiz->skill_id
+                ],
+
+                [
+
+                    'progress_percentage' =>
+                        $percentage,
+
+                    'status' =>
+                        $percentage >= 70
+                            ? 'completed'
+                            : 'in_progress',
+
+                    'quiz_score' =>
+                        $percentage,
+
+                    'is_completed' =>
+                        $percentage >= 70,
+
+                    'completed_at' =>
+                        $percentage >= 70
+                            ? now()
+                            : null
+                ]
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Save Attempt
         |--------------------------------------------------------------------------
         */
 
         $attempt = QuizAttempt::create([
 
-            'user_id' => 2,
+            'user_id' => $userId,
 
             'quiz_id' => $quiz->id,
 
@@ -113,50 +220,69 @@ class QuizAttemptController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | دمج نتائج Placement + VARK
+        | Placement + VARK Integration
         |--------------------------------------------------------------------------
         */
 
-        // جلب آخر نتيجة Placement
-        $placementAttempt = QuizAttempt::where('user_id', 2)
+        $placementAttempt = QuizAttempt::where(
 
-            ->whereHas('quiz', function ($query) {
+            'user_id',
 
-                $query->where('type', 'placement');
-            })
+            $userId
 
-            ->latest()
+        )
+        ->whereHas('quiz', function ($query) {
 
-            ->first();
+            $query->where(
+                'type',
+                'placement'
+            );
+        })
+        ->latest()
+        ->first();
 
-        // جلب آخر نتيجة VARK
-        $varkAttempt = QuizAttempt::where('user_id', 2)
+        $varkAttempt = QuizAttempt::where(
 
-            ->whereHas('quiz', function ($query) {
+            'user_id',
 
-                $query->where('type', 'vark');
-            })
+            $userId
 
-            ->latest()
+        )
+        ->whereHas('quiz', function ($query) {
 
-            ->first();
+            $query->where(
+                'type',
+                'vark'
+            );
+        })
+        ->latest()
+        ->first();
 
-        // إذا وُجد الاختباران
+        /*
+        |--------------------------------------------------------------------------
+        | Create Learning Profile
+        |--------------------------------------------------------------------------
+        */
+
         if ($placementAttempt && $varkAttempt) {
 
             $level = $placementAttempt->result;
 
             $style = $varkAttempt->result;
 
-            // إنشاء المسار النهائي
-            $learningPath = $level . '_' . $style;
+            $learningPath =
+                $level . '_' . $style;
 
-            // حفظ أو تحديث الملف التعليمي
             UserLearningProfile::updateOrCreate(
 
-                ['user_id' => 2],
+                [
+
+                    'user_id' => $userId
+
+                ],
 
                 [
+
                     'level' => $level,
 
                     'learning_style' => $style,
@@ -182,7 +308,7 @@ class QuizAttemptController extends Controller
 
             'percentage' => $percentage,
 
-            'level' => $result,
+            'result' => $result,
 
             'attempt' => $attempt
         ]);
