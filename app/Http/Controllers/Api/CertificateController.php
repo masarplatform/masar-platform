@@ -16,13 +16,9 @@ class CertificateController extends Controller
 
     public function show()
     {
-        $certificate = Certificate::with([
-
-            'user',
-
-            'finalResult'
-
-        ])->latest()->first();
+        $certificate = Certificate::with(['user','finalResult'])
+            ->where('user_id', auth()->id())
+            ->latest()->first();
 
         if (!$certificate) {
 

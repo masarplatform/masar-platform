@@ -156,6 +156,13 @@ class QuizAttemptController extends Controller
         |--------------------------------------------------------------------------
         */
 
+        elseif ($quiz->type === 'post_test') {
+
+          $result = $percentage >= 60
+        ? 'passed'
+        : 'failed';
+}
+
         elseif ($quiz->type === 'skill_quiz') {
 
             $result = $percentage >= 70

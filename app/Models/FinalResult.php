@@ -26,9 +26,10 @@ class FinalResult extends Model
 
         'certificate_eligible',
 
-        'feedback'
-    ];
+        'feedback',
 
+        'sections_detail'
+    ];
     /*
     |--------------------------------------------------------------------------
     | Casts

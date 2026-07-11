@@ -18,11 +18,11 @@ class FinalResultController extends Controller
     {
         $result = FinalResult::with([
 
-            'user',
+          'user',
 
-            'certificate'
+           'certificate'
 
-        ])->latest()->first();
+        ])->where('user_id', auth()->id())->latest()->first();
 
         if (!$result) {
 
@@ -35,11 +35,16 @@ class FinalResultController extends Controller
             ], 404);
         }
 
+        $resultData = $result->toArray();
+        $resultData['sections_detail'] = $result->sections_detail
+            ? json_decode($result->sections_detail, true)
+            : null;
+
         return response()->json([
 
             'status' => true,
 
-            'result' => $result
+            'result' => $resultData
         ]);
     }
 }

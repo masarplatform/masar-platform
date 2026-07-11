@@ -17,23 +17,46 @@ class PostTestSeeder extends Seeder
     {
         /*
         |--------------------------------------------------------------------------
-        | إنشاء الاختبار البعدي للمستوى
+        | حذف Post Test القديمة فقط
+        |--------------------------------------------------------------------------
+        */
+
+        $oldQuiz = Quiz::where('type', 'post_test')->first();
+
+        if ($oldQuiz) {
+
+            $questionIds = QuizQuestion::where(
+                'quiz_id',
+                $oldQuiz->id
+            )->pluck('id');
+
+            QuizAnswer::whereIn(
+                'question_id',
+                $questionIds
+            )->delete();
+
+            QuizQuestion::where(
+                'quiz_id',
+                $oldQuiz->id
+            )->delete();
+
+            $oldQuiz->delete();
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | إنشاء الاختبار البعدي
         |--------------------------------------------------------------------------
         */
 
         $quiz = Quiz::create([
 
-            // الاختبار البعدي غير مرتبط بمهارة
-            'skill_id' => null,
+            'title' => 'الاختبار البعدي النهائي',
 
-            // عنوان الاختبار
-            'title' => 'الاختبار البعدي للمستوى المتقدم',
-
-            // نوع الاختبار
             'type' => 'post_test',
 
-            // وصف الاختبار
-            'description' => 'اختبار شامل لجميع مهارات المستوى'
+            'description' =>
+                'اختبار نهائي بعد إنهاء جميع المهارات'
         ]);
 
         /*
@@ -46,7 +69,8 @@ class PostTestSeeder extends Seeder
 
             'quiz_id' => $quiz->id,
 
-            'question' => 'ما الهدف الأساسي من مشكلة البحث؟',
+            'question' =>
+                'ما الهدف الأساسي من تحديد مشكلة البحث؟',
 
             'question_type' => 'multiple_choice'
         ]);
@@ -55,7 +79,8 @@ class PostTestSeeder extends Seeder
 
             'question_id' => $question1->id,
 
-            'answer' => 'تحديد قضية تحتاج إلى دراسة',
+            'answer' =>
+                'تحديد القضية العلمية المراد دراستها',
 
             'is_correct' => true
         ]);
@@ -64,7 +89,8 @@ class PostTestSeeder extends Seeder
 
             'question_id' => $question1->id,
 
-            'answer' => 'كتابة المراجع',
+            'answer' =>
+                'كتابة الخاتمة',
 
             'is_correct' => false
         ]);
@@ -73,7 +99,8 @@ class PostTestSeeder extends Seeder
 
             'question_id' => $question1->id,
 
-            'answer' => 'تنسيق البحث',
+            'answer' =>
+                'إضافة المراجع',
 
             'is_correct' => false
         ]);
@@ -88,7 +115,8 @@ class PostTestSeeder extends Seeder
 
             'quiz_id' => $quiz->id,
 
-            'question' => 'تساعد أدوات البحث في جمع البيانات.',
+            'question' =>
+                'تستخدم الاستبانة لجمع البيانات.',
 
             'question_type' => 'true_false'
         ]);
